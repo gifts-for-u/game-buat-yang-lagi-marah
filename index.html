@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Memanah Kebo</title>
+<style>
+  :root{
+    --sky-top:#bfe6f2;
+    --sky-bottom:#f3d3e6;
+    --ink:#3b2a4a;
+    --accent:#ff7a59;
+    --accent-dark:#e35f3f;
+    --card:#fffaf6;
+    --shadow:rgba(59,42,74,.28);
+    --nav-h:9.5%;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overflow:hidden;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:linear-gradient(135deg,#8fd0e8,#e8b9cf);
+    display:flex;align-items:center;justify-content:center;
+    height:100vh;width:100vw;
+  }
+
+  /* ---------- Locked-aspect game container (390 x 844, mobile first) ---------- */
+  #game{
+    position:relative;
+    width:100vw;
+    height:100vh;
+    max-width:calc(100vh * 390 / 844);
+    max-height:calc(100vw * 844 / 390);
+    background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-bottom) 100%);
+    overflow:hidden;
+    touch-action:none;
+    user-select:none;
+    box-shadow:0 1rem 3rem var(--shadow);
+  }
+  @media (min-width:600px){
+    #game{ border-radius:1.2rem; }
+  }
+
+  .screen{ position:absolute; inset:0 0 var(--nav-h) 0; display:none; }
+  .screen.active{ display:block; }
+
+  /* ---------- Bottom navigation (persistent across stages) ---------- */
+  #bottom-nav{
+    position:absolute;
+    left:0; right:0; bottom:0;
+    height:var(--nav-h);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 5%;
+    background:rgba(255,255,255,.35);
+    backdrop-filter:blur(6px);
+    border-top:2px solid rgba(255,255,255,.6);
+    z-index:50;
+  }
+  .nav-btn{
+    height:60%;
+    width:auto;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    transition:transform .15s ease, opacity .2s ease;
+  }
+  .nav-btn img{ height:100%; width:auto; filter:drop-shadow(0 .2rem .3rem rgba(0,0,0,.25)); }
+  .nav-btn:active{ transform:scale(.9); }
+  .nav-btn.disabled{
+    pointer-events:none;
+    opacity:.55;
+  }
+  .nav-btn.disabled img{ filter:grayscale(1) opacity(.8); }
+
+  /* ================= STAGE 1 ================= */
+  #stage1 .layer{ position:absolute; inset:0; }
+
+  #kebo1{
+    position:absolute;
+    width:34%;
+    left:50%; top:18%;
+    transform:translate(-50%,-50%);
+    transition:opacity .15s ease;
+    z-index:5;
+    filter:drop-shadow(0 .5rem .6rem rgba(0,0,0,.2));
+  }
+
+  #bow1{
+    position:absolute;
+    left:50%; bottom:16%;
+    width:24%;
+    aspect-ratio:1/1;
+    transform:translate(-50%,0) rotate(0deg);
+    transform-origin:50% 80%;
+    z-index:10;
+    transition:transform .05s linear;
+  }
+  #bow1-img{
+    width:100%; height:100%; display:block;
+    filter:drop-shadow(0 .4rem .4rem rgba(0,0,0,.25));
+  }
+  /* Invisible points inside the rotating bow wrapper. Because they are
+     children of #bow1, they inherit its rotation for free, so reading
+     their getBoundingClientRect() after rotating gives the exact
+     on-screen spot without re-deriving any trigonometry by hand.
+     #bow1-pivot sits at the transform-origin (stays put on screen as
+     the bow turns); #bow1-tip sits where the arrowhead is drawn in
+     the bow_idle/bow_shoot artwork (~50%, 17.6% of the 512x512 asset). */
+  .bow-anchor{ position:absolute; width:0; height:0; left:50%; }
+  #bow1-pivot{ top:80%; }
+  #bow1-tip{ top:17.6%; }
+
+  .arrow-sprite{
+    position:absolute;
+    width:8%;
+    z-index:8;
+    pointer-events:none;
+  }
+
+  .hit-text{
+    position:absolute;
+    font-weight:800;
+    font-size:1.4rem;
+    color:var(--accent-dark);
+    text-shadow:0 .1rem 0 #fff, 0 .2rem .3rem rgba(0,0,0,.15);
+    z-index:20;
+    pointer-events:none;
+    animation:hitFloat 1s ease-out forwards;
+  }
+  @keyframes hitFloat{
+    0%{ opacity:0; transform:translate(-50%,-50%) translateY(0) scale(.7); }
+    15%{ opacity:1; transform:translate(-50%,-50%) translateY(-0.4rem) scale(1.05); }
+    100%{ opacity:0; transform:translate(-50%,-50%) translateY(-2.2rem) scale(1); }
+  }
+
+  #stage1-title{
+    position:absolute;
+    top:1.2%; left:0; right:0;
+    text-align:center;
+    color:var(--accent-dark);
+    font-size:1.3rem;
+    font-weight:800;
+    letter-spacing:.02em;
+    text-shadow:0 .1rem 0 #fff;
+    z-index:3;
+  }
+
+  #stage1-hint{
+    position:absolute;
+    top:5.2%; left:0; right:0;
+    text-align:center;
+    color:var(--ink);
+    font-size:.8rem;
+    font-weight:600;
+    opacity:.65;
+    letter-spacing:.02em;
+    z-index:3;
+  }
+
+  #poin-display{
+    position:absolute;
+    top:8.7%; left:0; right:0;
+    text-align:center;
+    color:var(--ink);
+    font-size:1rem;
+    font-weight:800;
+    letter-spacing:.02em;
+    z-index:3;
+  }
+
+  .trajectory-line{
+    position:absolute;
+    height:0;
+    width:200%;
+    border-top:.2rem dashed rgba(59,42,74,.55);
+    transform-origin:0 50%;
+    pointer-events:none;
+    display:none;
+    z-index:9;
+  }
+
+  /* ================= STAGE 2 ================= */
+  #stage2{ display:none; }
+  #stage2 .layer{ position:absolute; inset:0; }
+
+  #kebo2{
+    position:absolute;
+    width:42%;
+    left:50%; top:26%;
+    transform:translate(-50%,-50%);
+    z-index:5;
+    filter:drop-shadow(0 .5rem .6rem rgba(0,0,0,.2));
+    transition:filter .2s ease;
+  }
+
+  #s2-message{
+    position:absolute;
+    left:8%; right:8%;
+    top:56%;
+    text-align:center;
+    color:var(--ink);
+    font-size:1.15rem;
+    font-weight:700;
+    line-height:1.5;
+    z-index:6;
+  }
+
+  #s2-buttons{
+    position:absolute;
+    left:0; right:0;
+    top:74%;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:1rem;
+    z-index:7;
+  }
+
+  .game-btn{
+    border:none;
+    border-radius:2rem;
+    background:var(--accent);
+    color:#fff;
+    font-weight:800;
+    font-size:1rem;
+    padding:.7rem 1.4rem;
+    box-shadow:0 .3rem 0 var(--accent-dark), 0 .4rem .6rem rgba(0,0,0,.2);
+    cursor:pointer;
+    transition:transform .1s ease, font-size .15s ease, padding .15s ease;
+  }
+  .game-btn:active{ transform:translateY(.15rem); box-shadow:0 .1rem 0 var(--accent-dark); }
+
+  #btn-g{ position:absolute; z-index:9; }
+
+  .s2-text{
+    position:absolute;
+    font-weight:800;
+    font-size:1.3rem;
+    color:var(--accent-dark);
+    text-shadow:0 .1rem 0 #fff;
+    z-index:20;
+    pointer-events:none;
+    animation:hitFloat 2s ease-out forwards;
+  }
+
+  /* ---------- Popups ---------- */
+  .popup-overlay{
+    position:absolute; inset:0;
+    background:rgba(59,42,74,.45);
+    display:flex; align-items:center; justify-content:center;
+    z-index:100;
+    opacity:0; pointer-events:none;
+    transition:opacity .25s ease;
+    padding:6%;
+  }
+  .popup-overlay.show{ opacity:1; pointer-events:auto; }
+  .popup-card{
+    background:var(--card);
+    border-radius:1.4rem;
+    width:100%;
+    max-width:22rem;
+    padding:1.6rem 1.4rem;
+    text-align:center;
+    box-shadow:0 1rem 2rem rgba(0,0,0,.3);
+    transform:scale(.85);
+    transition:transform .25s cubic-bezier(.34,1.56,.64,1);
+  }
+  .popup-overlay.show .popup-card{ transform:scale(1); }
+  .popup-card p{
+    color:var(--ink);
+    font-size:1.05rem;
+    font-weight:700;
+    line-height:1.5;
+    margin-bottom:1.1rem;
+    white-space:pre-line;
+  }
+  .popup-card img.flowers{
+    width:65%;
+    margin:0 auto 1.1rem;
+    display:block;
+  }
+  .popup-actions{
+    display:flex; flex-direction:column; gap:.6rem;
+  }
+  .popup-actions .game-btn{ width:100%; }
+  .popup-actions .secondary{
+    background:#fff;
+    color:var(--accent-dark);
+    box-shadow:0 .3rem 0 #e8d9d0, 0 .4rem .6rem rgba(0,0,0,.12);
+    border:2px solid var(--accent);
+  }
+</style>
+</head>
+<body>
+
+<div id="game">
+
+  <!-- ================= STAGE 1 : Memanah Kebo ================= -->
+  <section id="stage1" class="screen active">
+    <div id="stage1-title">Mari Memanah Kebo Jawa</div>
+    <div id="stage1-hint">tahan lalu bidik, lepas untuk memanah</div>
+    <div id="poin-display">Poin kamu : 0</div>
+    <div class="layer" id="stage1-layer">
+      <img id="kebo1" src="assets/kebo_normal.svg" alt="kebo">
+      <div id="bow1">
+        <img id="bow1-img" src="assets/bow_idle.svg" alt="bow">
+        <span id="bow1-pivot" class="bow-anchor"></span>
+        <span id="bow1-tip" class="bow-anchor"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STAGE 2 : Minta Maaf ================= -->
+  <section id="stage2" class="screen">
+    <div class="layer" id="stage2-layer">
+      <img id="kebo2" src="assets/kebo_normal.svg" alt="kebo">
+      <div id="s2-message">aku minta maaff sayangg,<br>aku dimaafin ngga?</div>
+      <div id="s2-buttons">
+        <button id="btn-g" class="game-btn">G!</button>
+        <button id="btn-maafin" class="game-btn">iyaa dimaafin</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Bottom navigation ================= -->
+  <div id="bottom-nav">
+    <div class="nav-btn" id="prevBtn">
+      <img src="assets/prev_btn.svg" alt="prev">
+    </div>
+    <div class="nav-btn" id="nextBtn">
+      <img src="assets/btn_next.svg" alt="next">
+    </div>
+  </div>
+
+  <!-- ================= Stage 1 popup (hit counter reached) ================= -->
+  <div class="popup-overlay" id="popup-stage1">
+    <div class="popup-card">
+      <p>udah lega belum?
+
+kalo belum lanjut panah2in aja kebonya,
+
+kalo udah lanjut ke stage selanjutnya</p>
+      <div class="popup-actions">
+        <button class="game-btn secondary" id="btn-lanjut-panah">lanjut panah</button>
+        <button class="game-btn" id="btn-next-stage">next stage</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= Stage 2 popup (gift) ================= -->
+  <div class="popup-overlay" id="popup-stage2">
+    <div class="popup-card">
+      <p>karena dimaafin
+
+ini buat kamu</p>
+      <img class="flowers" src="assets/flowers.svg" alt="flowers">
+      <div class="popup-actions">
+        <button class="game-btn" id="btn-close-gift">close</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* =========================================================
+     Shared references
+  ========================================================= */
+  var gameEl        = document.getElementById('game');
+  var stage1El      = document.getElementById('stage1');
+  var stage2El      = document.getElementById('stage2');
+  var stage1Layer   = document.getElementById('stage1-layer');
+  var prevBtn       = document.getElementById('prevBtn');
+  var nextBtn       = document.getElementById('nextBtn');
+
+  var currentStage = 1;
+
+  function getRect(){ return gameEl.getBoundingClientRect(); }
+
+  /* =========================================================
+     Stage navigation
+  ========================================================= */
+  function updateNavForStage(stage){
+    if(stage === 1){
+      prevBtn.classList.add('disabled');
+      nextBtn.classList.remove('disabled');
+    } else {
+      prevBtn.classList.remove('disabled');
+      nextBtn.classList.add('disabled');
+    }
+  }
+
+  function goToStage(stage){
+    currentStage = stage;
+    stage1El.classList.toggle('active', stage === 1);
+    stage2El.classList.toggle('active', stage === 2);
+    stage2El.style.display = (stage === 2) ? 'block' : 'none';
+    updateNavForStage(stage);
+    if(stage === 2){ resetStage2(); }
+  }
+
+  prevBtn.addEventListener('click', function(){
+    if(currentStage === 2){ goToStage(1); }
+  });
+  nextBtn.addEventListener('click', function(){
+    if(currentStage === 1){ goToStage(2); }
+  });
+
+  updateNavForStage(1);
+
+  /* =========================================================
+     STAGE 1 : Memanah Kebo
+  ========================================================= */
+  var kebo1     = document.getElementById('kebo1');
+  var bow1      = document.getElementById('bow1');      // rotating wrapper
+  var bow1Img   = document.getElementById('bow1-img');   // sprite (idle/shoot)
+  var bow1Pivot = document.getElementById('bow1-pivot'); // fixed anchor (transform-origin)
+  var bow1Tip   = document.getElementById('bow1-tip');   // arrowhead anchor, rotates with bow1
+  var popup1    = document.getElementById('popup-stage1');
+
+  var hitCount = 0;
+  var keboBusy = false;      // true while kebo is in "hit" delay
+  var holding  = false;
+  var aimAngleDeg = 0;
+  var aimDirX = 0, aimDirY = -1;
+  var arrows = [];
+  var rafId = null;
+
+  var HIT_PHRASES = ['ouch', 'aw', 'aduh', 'eh kena'];
+  var poinDisplay = document.getElementById('poin-display');
+
+  var trajLine = document.createElement('div');
+  trajLine.className = 'trajectory-line';
+  stage1Layer.appendChild(trajLine);
+
+  // bow1-pivot / bow1-tip live INSIDE the rotating #bow1 wrapper, so they
+  // inherit its rotation for free. Reading their getBoundingClientRect()
+  // gives the real on-screen point at whatever angle the bow is
+  // currently at -- no manual sin/cos re-derivation needed, and no risk
+  // of drifting off like the earlier bounding-box approach did.
+  function anchorPos(rect, anchorEl){
+    var r = anchorEl.getBoundingClientRect();
+    return { x: r.left - rect.left, y: r.top - rect.top };
+  }
+
+  function updateAim(clientX, clientY){
+    var rect = getRect();
+    var pivot = anchorPos(rect, bow1Pivot);
+    var px = clientX - rect.left;
+    var py = clientY - rect.top;
+    var dx = px - pivot.x;
+    var dy = py - pivot.y;
+    var len = Math.hypot(dx, dy);
+    if(len < 1) return;
+    aimDirX = dx/len;
+    aimDirY = dy/len;
+    var angleRad = Math.atan2(dy, dx);
+    aimAngleDeg = angleRad * 180/Math.PI + 90;
+    bow1.style.transform = 'translate(-50%,0) rotate(' + aimAngleDeg + 'deg)';
+
+    // Read the tip AFTER rotating -- getBoundingClientRect reflects the
+    // layout synchronously, so this already has the new angle applied.
+    var tip = anchorPos(rect, bow1Tip);
+    var lineAngleDeg = angleRad * 180/Math.PI;
+    trajLine.style.left = tip.x + 'px';
+    trajLine.style.top  = tip.y + 'px';
+    trajLine.style.transform = 'rotate(' + lineAngleDeg + 'deg)';
+  }
+
+  function pointerDown(e){
+    if(currentStage !== 1 || popup1.classList.contains('show')) return;
+    holding = true;
+    bow1Img.src = 'assets/bow_shoot.svg';
+    trajLine.style.display = 'block';
+    var pt = eventPoint(e);
+    updateAim(pt.x, pt.y);
+    e.preventDefault();
+  }
+  function pointerMove(e){
+    if(!holding) return;
+    var pt = eventPoint(e);
+    updateAim(pt.x, pt.y);
+    e.preventDefault();
+  }
+  function pointerUp(e){
+    if(!holding) return;
+    holding = false;
+    bow1Img.src = 'assets/bow_idle.svg';
+    trajLine.style.display = 'none';
+    spawnArrow();
+  }
+  function eventPoint(e){
+    if(e.touches && e.touches.length){ return {x:e.touches[0].clientX, y:e.touches[0].clientY}; }
+    if(e.changedTouches && e.changedTouches.length){ return {x:e.changedTouches[0].clientX, y:e.changedTouches[0].clientY}; }
+    return {x:e.clientX, y:e.clientY};
+  }
+
+  stage1El.addEventListener('mousedown', pointerDown);
+  stage1El.addEventListener('mousemove', pointerMove);
+  window.addEventListener('mouseup', pointerUp);
+
+  stage1El.addEventListener('touchstart', pointerDown, {passive:false});
+  stage1El.addEventListener('touchmove', pointerMove, {passive:false});
+  stage1El.addEventListener('touchend', pointerUp, {passive:false});
+  stage1El.addEventListener('touchcancel', pointerUp, {passive:false});
+
+  function spawnArrow(){
+    var rect = getRect();
+    var tip = anchorPos(rect, bow1Tip);
+    var el = document.createElement('img');
+    el.src = 'assets/arrow.svg';
+    el.className = 'arrow-sprite';
+    el.style.left = tip.x + 'px';
+    el.style.top  = tip.y + 'px';
+    el.style.transform = 'translate(-50%,-50%) rotate(' + aimAngleDeg + 'deg)';
+    stage1Layer.appendChild(el);
+    arrows.push({ el:el, x:tip.x, y:tip.y, dx:aimDirX, dy:aimDirY });
+    if(!rafId){ rafId = requestAnimationFrame(tick); }
+  }
+
+  function keboRect(rect){
+    var k = kebo1.getBoundingClientRect();
+    return {
+      left:   k.left - rect.left,
+      top:    k.top  - rect.top,
+      right:  k.right  - rect.left,
+      bottom: k.bottom - rect.top
+    };
+  }
+
+  function tick(){
+    var rect = getRect();
+    var speed = rect.width * 0.018;
+    var kb = keboRect(rect);
+    var pad = rect.width * 0.03; // forgiving hit box
+
+    for(var i = arrows.length - 1; i >= 0; i--){
+      var a = arrows[i];
+      a.x += a.dx * speed;
+      a.y += a.dy * speed;
+      a.el.style.left = a.x + 'px';
+      a.el.style.top  = a.y + 'px';
+
+      var offscreen = (a.x < -40 || a.x > rect.width+40 || a.y < -40 || a.y > rect.height+40);
+      var hit = !keboBusy &&
+                a.x > kb.left-pad && a.x < kb.right+pad &&
+                a.y > kb.top-pad  && a.y < kb.bottom+pad;
+
+      if(hit){
+        onKeboHit();
+        removeArrow(i);
+      } else if(offscreen){
+        removeArrow(i);
+      }
+    }
+
+    if(arrows.length > 0){
+      rafId = requestAnimationFrame(tick);
+    } else {
+      rafId = null;
+    }
+  }
+
+  function removeArrow(index){
+    var a = arrows[index];
+    if(a.el && a.el.parentNode){ a.el.parentNode.removeChild(a.el); }
+    arrows.splice(index, 1);
+  }
+
+  function onKeboHit(){
+    keboBusy = true;
+    kebo1.src = 'assets/kebo_hit.svg';
+    hitCount++;
+    poinDisplay.textContent = 'Poin kamu : ' + hitCount;
+    showHitText();
+
+    setTimeout(function(){
+      kebo1.src = 'assets/kebo_normal.svg';
+      repositionKebo();
+      keboBusy = false;
+      if(hitCount > 0 && hitCount % 10 === 0){
+        showPopup1();
+      }
+    }, 2000);
+  }
+
+  function repositionKebo(){
+    var xPercent = 20 + Math.random()*60;  // 20% - 80%
+    var yPercent = 10 + Math.random()*25;  // 10% - 35%
+    kebo1.style.left = xPercent + '%';
+    kebo1.style.top  = yPercent + '%';
+  }
+
+  function showHitText(){
+    var rect = getRect();
+    var kb = keboRect(rect);
+    var cx = (kb.left + kb.right)/2;
+    var cy = (kb.top + kb.bottom)/2;
+    var spots = [
+      {dx:0, dy:-1}, {dx:1, dy:0}, {dx:-1, dy:0}, {dx:0, dy:1}
+    ];
+    var spot = spots[Math.floor(Math.random()*spots.length)];
+    var jitter = rect.width * 0.10;
+    var offX = spot.dx * (rect.width*0.14) + (Math.random()*2-1)*jitter*0.4;
+    var offY = spot.dy * (rect.height*0.07) + (Math.random()*2-1)*jitter*0.25;
+
+    var phrase = HIT_PHRASES[Math.floor(Math.random()*HIT_PHRASES.length)];
+    var span = document.createElement('div');
+    span.className = 'hit-text';
+    span.textContent = phrase;
+    span.style.left = (cx+offX) + 'px';
+    span.style.top  = (cy+offY) + 'px';
+    stage1Layer.appendChild(span);
+    setTimeout(function(){
+      if(span.parentNode){ span.parentNode.removeChild(span); }
+    }, 1000);
+  }
+
+  function showPopup1(){ popup1.classList.add('show'); }
+  function hidePopup1(){ popup1.classList.remove('show'); }
+
+  document.getElementById('btn-lanjut-panah').addEventListener('click', function(){
+    hidePopup1();
+  });
+  document.getElementById('btn-next-stage').addEventListener('click', function(){
+    hidePopup1();
+    goToStage(2);
+  });
+
+  /* =========================================================
+     STAGE 2 : Minta maaf
+  ========================================================= */
+  var kebo2      = document.getElementById('kebo2');
+  var stage2Layer= document.getElementById('stage2-layer');
+  var btnG       = document.getElementById('btn-g');
+  var btnMaafin  = document.getElementById('btn-maafin');
+  var popup2     = document.getElementById('popup-stage2');
+
+  var hasPressedG = false;
+  var maafinGrowth = 0;
+  var MAX_GROWTH = 60; // "tidak terlalu besar"
+  var gPositioned = false;
+
+  var s2ButtonsEl = document.getElementById('s2-buttons');
+
+  function resetStage2(){
+    hasPressedG = false;
+    maafinGrowth = 0;
+    gPositioned = false;
+    kebo2.src = 'assets/kebo_normal.svg';
+    // put G! back into its original flex slot, before btnMaafin
+    s2ButtonsEl.insertBefore(btnG, btnMaafin);
+    btnG.style.position = 'relative';
+    btnG.style.left = '';
+    btnG.style.top = '';
+    btnMaafin.style.fontSize = '';
+    btnMaafin.style.padding = '';
+    s2ButtonsEl.style.display = 'flex';
+  }
+
+  btnG.addEventListener('click', function(){
+    hasPressedG = true;
+    kebo2.src = 'assets/kebo_sad.svg';
+
+    // grow "iyaa dimaafin"
+    maafinGrowth = Math.min(maafinGrowth + 3, MAX_GROWTH);
+    btnMaafin.style.fontSize = (1 + maafinGrowth/60) + 'rem';
+    btnMaafin.style.padding = (0.7 + maafinGrowth/200) + 'rem ' + (1.4 + maafinGrowth/100) + 'rem';
+
+    // move G! to a random spot near the message, staying on screen.
+    // btnG must be re-parented into stage2Layer first: stage2Layer's
+    // top-left aligns with the game container's top-left, so pixel
+    // coordinates computed from getRect() line up correctly. Leaving
+    // it inside #s2-buttons (itself position:absolute) would make the
+    // left/top values relative to the wrong box, so the button would
+    // not visibly move.
+    var rect = getRect();
+    if(!gPositioned){
+      var bRect = btnG.getBoundingClientRect();
+      var startX = bRect.left - rect.left;
+      var startY = bRect.top  - rect.top;
+      stage2Layer.appendChild(btnG);
+      btnG.style.position = 'absolute';
+      btnG.style.left = startX + 'px';
+      btnG.style.top  = startY + 'px';
+      gPositioned = true;
+    }
+    var btnW = btnG.offsetWidth;
+    var btnH = btnG.offsetHeight;
+    var maxX = rect.width * 0.80 - btnW;
+    var maxY = rect.height * 0.62 - btnH;
+    var minX = rect.width * 0.06;
+    var minY = rect.height * 0.34;
+    var newX = minX + Math.random() * Math.max(0, maxX - minX);
+    var newY = minY + Math.random() * Math.max(0, maxY - minY);
+    btnG.style.left = newX + 'px';
+    btnG.style.top  = newY + 'px';
+  });
+
+  btnMaafin.addEventListener('click', function(){
+    kebo2.src = 'assets/kebo_love.svg';
+    showYeyText();
+    setTimeout(function(){
+      popup2.classList.add('show');
+    }, 2000);
+  });
+
+  function showYeyText(){
+    var rect = getRect();
+    var k = kebo2.getBoundingClientRect();
+    var cx = (k.left + k.right)/2 - rect.left;
+    var top = k.top - rect.top - rect.height*0.03;
+    var span = document.createElement('div');
+    span.className = 's2-text';
+    span.textContent = 'yeyy mwaa';
+    span.style.left = cx + 'px';
+    span.style.top  = top + 'px';
+    stage2Layer.appendChild(span);
+    setTimeout(function(){
+      if(span.parentNode){ span.parentNode.removeChild(span); }
+    }, 2000);
+  }
+
+  document.getElementById('btn-close-gift').addEventListener('click', function(){
+    popup2.classList.remove('show');
+  });
+
+})();
+</script>
+</body>
+</html>
