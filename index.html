@@ -100,16 +100,29 @@
     width:100%; height:100%; display:block;
     filter:drop-shadow(0 .4rem .4rem rgba(0,0,0,.25));
   }
-  /* Invisible points inside the rotating bow wrapper. Because they are
-     children of #bow1, they inherit its rotation for free, so reading
-     their getBoundingClientRect() after rotating gives the exact
-     on-screen spot without re-deriving any trigonometry by hand.
-     #bow1-pivot sits at the transform-origin (stays put on screen as
-     the bow turns); #bow1-tip sits where the arrowhead is drawn in
-     the bow_idle/bow_shoot artwork (~50%, 17.6% of the 512x512 asset). */
+  /* Invisible point inside the rotating bow wrapper. Because it is a
+     child of #bow1, it inherits its rotation for free, so reading its
+     getBoundingClientRect() after rotating gives the exact on-screen
+     spot without re-deriving any trigonometry by hand. It sits where
+     the arrowhead is drawn in the bow_idle/bow_shoot artwork
+     (~50%, 17.6% of the 512x512 asset). */
   .bow-anchor{ position:absolute; width:0; height:0; left:50%; }
-  #bow1-pivot{ top:80%; }
   #bow1-tip{ top:17.6%; }
+
+  /* Dedicated touch/drag zone for aiming: the lower band of the screen,
+     below the kebo and around the bow, down to the bottom nav. Only
+     presses that START inside this zone control the bow. Aiming itself
+     is absolute (points toward wherever the finger is, not a joystick
+     drag-delta) but the resulting angle is clamped in JS so a press
+     anywhere in this low zone still produces a sensible upward shot
+     instead of pointing the bow straight down. */
+  #aim-zone{
+    position:absolute;
+    left:0; right:0;
+    top:58%;
+    bottom:var(--nav-h);
+  }
+
 
   .arrow-sprite{
     position:absolute;
@@ -305,10 +318,10 @@
       <img id="kebo1" src="assets/kebo_normal.svg" alt="kebo">
       <div id="bow1">
         <img id="bow1-img" src="assets/bow_idle.svg" alt="bow">
-        <span id="bow1-pivot" class="bow-anchor"></span>
         <span id="bow1-tip" class="bow-anchor"></span>
       </div>
     </div>
+    <div id="aim-zone"></div>
   </section>
 
   <!-- ================= STAGE 2 : Minta Maaf ================= -->
@@ -418,9 +431,9 @@ ini buat kamu</p>
   var kebo1     = document.getElementById('kebo1');
   var bow1      = document.getElementById('bow1');      // rotating wrapper
   var bow1Img   = document.getElementById('bow1-img');   // sprite (idle/shoot)
-  var bow1Pivot = document.getElementById('bow1-pivot'); // fixed anchor (transform-origin)
   var bow1Tip   = document.getElementById('bow1-tip');   // arrowhead anchor, rotates with bow1
   var popup1    = document.getElementById('popup-stage1');
+  var aimZoneEl = document.getElementById('aim-zone');
 
   var hitCount = 0;
   var keboBusy = false;      // true while kebo is in "hit" delay
@@ -437,23 +450,56 @@ ini buat kamu</p>
   trajLine.className = 'trajectory-line';
   stage1Layer.appendChild(trajLine);
 
-  // bow1-pivot / bow1-tip live INSIDE the rotating #bow1 wrapper, so they
-  // inherit its rotation for free. Reading their getBoundingClientRect()
-  // gives the real on-screen point at whatever angle the bow is
-  // currently at -- no manual sin/cos re-derivation needed, and no risk
-  // of drifting off like the earlier bounding-box approach did.
+  // The pivot (rotation center) is computed with plain arithmetic from
+  // the same numbers used in #bow1's CSS (width, bottom offset,
+  // transform-origin), instead of measuring a DOM anchor. It is a fixed
+  // point by definition (the transform-origin never moves on screen
+  // regardless of the current rotation), so there is nothing to gain
+  // from asking the browser for it -- and one less moving part means
+  // one less place for a measurement/timing bug to creep in.
+  var BOW_WIDTH_RATIO  = 0.24; // must match #bow1 width
+  var BOW_BOTTOM_RATIO = 0.16; // must match #bow1 bottom
+  var BOW_ORIGIN_RATIO = 0.80; // must match #bow1 transform-origin (50% 80%)
+
+  function bowPivot(rect){
+    var boxSize  = rect.width * BOW_WIDTH_RATIO; // square asset: height === width
+    var bottomPx = rect.height * BOW_BOTTOM_RATIO;
+    var topEdgeY = rect.height - bottomPx - boxSize; // unrotated top edge
+    return {
+      x: rect.width * 0.5,
+      y: topEdgeY + boxSize * BOW_ORIGIN_RATIO
+    };
+  }
+
+  // bow1-tip lives INSIDE the rotating #bow1 wrapper, so it inherits its
+  // rotation for free -- reading its getBoundingClientRect() after
+  // rotating gives the real on-screen arrowhead spot without having to
+  // re-derive the artwork's internal geometry by hand.
   function anchorPos(rect, anchorEl){
     var r = anchorEl.getBoundingClientRect();
     return { x: r.left - rect.left, y: r.top - rect.top };
   }
 
+  function pointInAimZone(clientX, clientY){
+    var r = aimZoneEl.getBoundingClientRect();
+    return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+  }
+
+  // Aim direction is the line from the bow's pivot to wherever the
+  // finger is. A raw version of that points the bow downward for any
+  // touch below the pivot -- which is most of #aim-zone, since that
+  // band sits under the kebo, around and below the bow. Fix: force the
+  // vertical component to always read as "up" before computing the
+  // angle. Whichever side of the pivot the finger is on left/right
+  // still leans the shot that way, but it can never flip downward.
   function updateAim(clientX, clientY){
     var rect = getRect();
-    var pivot = anchorPos(rect, bow1Pivot);
-    var px = clientX - rect.left;
-    var py = clientY - rect.top;
-    var dx = px - pivot.x;
-    var dy = py - pivot.y;
+    var pivot = bowPivot(rect);
+    var dx = clientX - rect.left - pivot.x;
+    var dy = clientY - rect.top  - pivot.y;
+    dx = -dx;             // invert left/right per feedback (was mirrored)
+    dy = -Math.abs(dy);   // always treat the touch as above the pivot
+
     var len = Math.hypot(dx, dy);
     if(len < 1) return;
     aimDirX = dx/len;
@@ -465,18 +511,18 @@ ini buat kamu</p>
     // Read the tip AFTER rotating -- getBoundingClientRect reflects the
     // layout synchronously, so this already has the new angle applied.
     var tip = anchorPos(rect, bow1Tip);
-    var lineAngleDeg = angleRad * 180/Math.PI;
+    trajLine.style.display = 'block';
     trajLine.style.left = tip.x + 'px';
     trajLine.style.top  = tip.y + 'px';
-    trajLine.style.transform = 'rotate(' + lineAngleDeg + 'deg)';
+    trajLine.style.transform = 'rotate(' + (angleRad*180/Math.PI) + 'deg)';
   }
 
   function pointerDown(e){
     if(currentStage !== 1 || popup1.classList.contains('show')) return;
+    var pt = eventPoint(e);
+    if(!pointInAimZone(pt.x, pt.y)) return; // ignore presses outside the aiming zone
     holding = true;
     bow1Img.src = 'assets/bow_shoot.svg';
-    trajLine.style.display = 'block';
-    var pt = eventPoint(e);
     updateAim(pt.x, pt.y);
     e.preventDefault();
   }
