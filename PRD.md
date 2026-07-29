@@ -1,6 +1,6 @@
 # Product Requirements Document (PRD)
 
-# Game: Memanah Kebo
+# Game: Minigame biar ga ngambek
 
 Version: 1.0
 
@@ -8,7 +8,7 @@ Version: 1.0
 
 # Overview
 
-Game ini merupakan mini web game 2 stage dengan tema lucu dan interaktif.
+Game ini merupakan mini web game 3 stage dengan tema lucu dan interaktif.
 
 Target utama adalah perangkat mobile sehingga seluruh UI dan gameplay didesain menggunakan pendekatan **Mobile First**.
 
@@ -150,7 +150,7 @@ Bottom navigation selalu tampil.
 
 # Stage Navigation
 
-Terdapat 2 stage.
+Terdapat 3 stage.
 
 Navigasi dilakukan menggunakan:
 
@@ -169,13 +169,21 @@ Persistent.
 
 Prev dibuat grayscale.
 
-Next aktif.
+Next aktif (menuju Stage 2).
 
 ---
 
 ## Stage 2
 
-Prev aktif.
+Prev aktif (kembali ke Stage 1).
+
+Next aktif (menuju Stage 3).
+
+---
+
+## Stage 3
+
+Prev aktif (kembali ke Stage 2).
 
 Next dibuat grayscale.
 
@@ -207,7 +215,11 @@ Posisi:
 
 Bow
 
-- tengah bawah
+- tengah bawah (agak naik ke atas untuk ruang membidik/pulling)
+
+Hint Text:
+
+- "Tembak kebonya sayang <3" (posisi di tengah layar)
 
 Kebo
 
@@ -230,7 +242,11 @@ bow_idle
 bow_shoot
 ```
 
-Bow mengarah mengikuti posisi jari.
+Bow mengarah secara terbalik (inverted control / slingshot mode) terhadap posisi jari.
+
+- Tap/klik di bawah bow -> mengarah ke atas
+- Tap/klik di kanan bow -> mengarah ke kiri
+- Tap/klik di kiri bow -> mengarah ke kanan
 
 Tidak perlu animasi rumit.
 
@@ -433,13 +449,119 @@ Counter tetap.
 
 ## Next Stage
 
-Masuk ke Stage 2.
+Masuk ke Stage 2 (Game Snake).
 
 ---
 
-# Stage 2
+# Stage 2 (Game Snake)
 
-Tidak ada gameplay memanah.
+## Gameplay & Objective
+
+Player mengontrol ular untuk memakan makanan sampai minimal 10 kali.
+
+---
+
+# Initial State (Stage 2)
+
+Ular:
+- Posisi awal di tengah area bermain.
+- Memiliki panjang awal tertentu (misalnya 3 segment).
+
+Hint Text:
+- "Bantuin uler nya makan sayang <3" (posisi di bawah tombol kontrol arrow, bukan di tengah layar)
+
+Makanan (Food):
+- Muncul secara acak di area pergerakan ular.
+
+---
+
+# Snake Controls
+
+Player menggunakan kontrol navigasi tombol arrow (atas, bawah, kiri, kanan) yang terletak di bagian bawah layar (area yang sama dengan kontrol bow pada Stage 1):
+
+- Tombol Arrow Atas (▲)
+- Tombol Arrow Bawah (▼)
+- Tombol Arrow Kiri (◄)
+- Tombol Arrow Kanan (►)
+
+Fungsi:
+- Menentukan arah pergerakan ular.
+- Ular bergerak secara kontinyu sesuai arah aktif terakhir.
+- Kontrol mencegah gerakan balik 180° langsung (misal: saat bergerak ke kanan, menekan kiri tidak akan membalikkan uler secara instan).
+
+---
+
+# Mechanics & Food Collision
+
+- Kepala ular mengenai makanan:
+  - Makanan menghilang dan respawn di lokasi random baru.
+  - Panjang tubuh ular bertambah 1 segment.
+  - Counter makanan dimakan bertambah (`foodCount++`).
+- Perbatasan Dinding (Wrap Around):
+  - Ular yang melewati batas keempat ujung layar akan menembus dan muncul dari sisi berlawanan (wrap around).
+- Tabrakan Tubuh Sendiri:
+  - Jika ular menabrak tubuh sendiri, posisi ular di-reset ke posisi awal tanpa mengulang stage/counter.
+- Kecepatan Pergerakan:
+  - Diperlambat sedikit (sekitar 200ms per tick) agar pergerakan nyaman dikontrol.
+
+---
+
+# Food Counter & Popup Trigger
+
+Setiap kali makanan dimakan:
+
+```
+foodCount++
+```
+
+Jika:
+
+```
+foodCount >= 10
+```
+
+Munculkan popup.
+
+---
+
+# Popup (Stage 2)
+
+Teks Popup:
+
+```
+yeyy ulernya udah panjang
+karena kamu udah bantu ulernya jadi panjang di next stage ada hadiah buat kamu (atau kamu masih mau kasih makan ulernya?)
+```
+
+Button:
+
+```
+lanjut kasih makan
+
+next stage
+```
+
+---
+
+## Lanjut Kasih Makan
+
+Popup ditutup.
+
+Game Snake dilanjutkan.
+
+Counter & pergerakan ular tetap berjalan.
+
+---
+
+## Next Stage
+
+Masuk ke Stage 3.
+
+---
+
+# Stage 3 (Minta Maaf & Hadiah)
+
+Tidak ada gameplay memanah maupun snake.
 
 ---
 
@@ -734,50 +856,40 @@ Next Stage
 
 ---
 
-Stage 2
+Stage 2 (Game Snake)
+
+```
+Start Stage 2
+│
+├─► Tampil Hint: "Bantuin uler nya makan sayang <3"
+│
+├─► Controls: Arrow Atas / Bawah / Kiri / Kanan (di bottom control area)
+│
+├─► Ular Bergerak & Makan Makanan
+│     │
+│     ├─► Kena Makanan ──► Panjang Uler++ & foodCount++ ──► Respawn Makanan
+│     └─► Kena Dinding/Tubuh ──► Reset Posisi Ular
+│
+└─► foodCount >= 10 ?
+      │
+      └─► Popup Stage 2:
+            "yeyy ulernya udah panjang
+            karena kamu udah bantu ulernya jadi panjang di next stage ada hadiah buat kamu (atau kamu masih mau kasih makan ulernya?)"
+            │
+            ├─► "lanjut kasih makan" ──► Tutup Popup & Lanjut Game
+            └─► "next stage" ─────────► Masuk ke Stage 3
+```
+
+---
+
+Stage 3 (Minta Maaf & Hadiah)
 
 ```
 Normal
-
-↓
-
-Klik G!
-
-↓
-
-Kebo Sad
-
-↓
-
-Button pindah
-
-↓
-
-Button Maafin membesar
-
-↓
-
-Klik Maafin
-
-↓
-
-Kebo Love
-
-↓
-
-"yeyy mwaa"
-
-↓
-
-Delay 2 detik
-
-↓
-
-Popup
-
-↓
-
-Flowers
+│
+├─► Klik G! ──► Kebo Sad, Tombol Pindah, Tombol Maafin Membesar (+3px)
+│
+└─► Klik Maafin ──► Kebo Love ──► "yeyy mwaa" (2 detik) ──► Popup Hadiah (Flowers)
 ```
 
 ---
@@ -789,6 +901,7 @@ Flowers
 - Mobile first layout
 - Bow berada di bawah
 - Tap & Hold mengubah bow menjadi shoot
+- Kontrol bow bersifat inverted (slingshot mode: tap bawah mengarah ke atas, tap kanan mengarah ke kiri)
 - Release menembakkan arrow
 - Arrow mengikuti arah bow
 - Arrow dapat mengenai kebo
@@ -802,18 +915,35 @@ Flowers
 
 ---
 
-## Stage 2
+## Stage 2 (Game Snake)
 
-- Menampilkan kebo normal
-- Menampilkan message
-- Tombol G! berpindah setiap diklik
-- Kebo berubah menjadi sad saat G! ditekan
+- Navigation: Prev ke Stage 1, Next ke Stage 3.
+- Hint text: "Bantuin uler nya makan sayang <3" (terletak di bawah tombol kontrol arrow).
+- Kontrol arrow (atas, bawah, kiri, kanan) terletak di posisi bottom control area (sama seperti lokasi bow Stage 1).
+- Pergerakan ular responsif terhadap input tombol arrow.
+- Makanan spawn secara acak di arena game.
+- Setiap memakan makanan, tubuh ular memanjang dan score/food counter bertambah.
+- Ketika foodCount mencapai 10:
+  - Pop up muncul dengan teks:
+    "yeyy ulernya udah panjang\nkarena kamu udah bantu ulernya jadi panjang di next stage ada hadiah buat kamu (atau kamu masih mau kasih makan ulernya?)"
+  - Memiliki tombol "lanjut kasih makan" (menutup popup dan melanjutkan game).
+  - Memiliki tombol "next stage" (berpindah ke Stage 3).
+
+---
+
+## Stage 3 (Minta Maaf & Hadiah)
+
+- Navigation: Prev ke Stage 2, Next disabled/grayscale.
+- Menampilkan kebo normal.
+- Menampilkan message.
+- Tombol G! berpindah setiap diklik.
+- Kebo berubah menjadi sad saat G! ditekan.
 - Tombol "iyaa dimaafin" membesar 3px setiap klik G!
-- Klik "iyaa dimaafin" mengubah kebo menjadi love
-- Tulisan "yeyy mwaa" muncul
-- Delay 2 detik
-- Popup hadiah muncul
-- Asset flowers ditampilkan
+- Klik "iyaa dimaafin" mengubah kebo menjadi love.
+- Tulisan "yeyy mwaa" muncul.
+- Delay 2 detik.
+- Popup hadiah muncul.
+- Asset flowers ditampilkan.
 
 ---
 
